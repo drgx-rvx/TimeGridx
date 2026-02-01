@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Timegrid — Life OS v13</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<link id="favicon" rel="icon" type="image/png" href="https://img.icons8.com/fluency/48/000000/hourglass.png">
+<style>
+:root{
+  --bg:#0b0e14;--panel:#111827;--green:#00ff9c;--red:#ff4d4d;
+  --current:#1e90ff;--future:#2a2f3a;--text:#e5e7eb;--highlight:#ffbf00;
+}
+body{margin:0;font-family:'Space Grotesk',sans-serif;background:var(--bg);color:var(--text);}
+header{padding:10px 15px;background:#05070c;display:flex;justify-content:space-between;align-items:center;font-size:16px;}
+header button{padding:4px 8px;font-size:12px;margin-left:3px;cursor:pointer;}
+#lifeStats{font-family:'JetBrains Mono',monospace;font-size:14px;opacity:0.9;cursor:pointer;transition:0.3s;}
+#lifeStats:hover{color:var(--highlight);}
+main{padding:10px;min-height:70vh;}
+.page{display:none;}
+.task{background: var(--panel);padding:10px;border-radius:8px;margin-bottom:15px;}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,12px);gap:3px;margin-top:6px;}
+.dot{width:12px;height:12px;border-radius:50%;background: var(--future);transition:0.3s;cursor:pointer;}
+.dot.green{background: var(--green);box-shadow:0 0 5px var(--green);}
+.dot.red{background: var(--red);box-shadow:0 0 5px var(--red);}
+.dot.current{background: var(--current);box-shadow:0 0 8px var(--current);}
+.dot:hover{transform:scale(1.3);transition:0.2s;}
+.fadeIn{animation:fade 0.6s;}
+@keyframes fade{from{opacity:0;}to{opacity:1;}}
+.bottomBar{position:fixed;bottom:0;width:100%;background:#111827;display:flex;justify-content:space-around;padding:8px 0;border-top:1px solid #444;}
+.bottomBar button{background:none;color:var(--text);border:none;font-size:18px;cursor:pointer;transition:0.2s;}
+.bottomBar button.active{color:var(--highlight);}
+input, button, select{background:#111827;color:white;border:none;padding:6px 10px;border-radius:6px;margin:2px;font-size:12px;}
+input[type="date"]{width:130px;}
+#chatBox{background:#111827;padding:10px;height:250px;overflow:auto;border-radius:6px;margin-bottom:6px;}
+#todoList li{cursor:pointer;margin:3px 0;}
+.toggleBtn{padding:6px 12px;border-radius:6px;margin:2px;background:#222;color:#fff;cursor:pointer;transition:0.3s;}
+.toggleBtn.active{background:var(--highlight);color:#000;}
+.backBtn{padding:4px 8px;margin-bottom:6px;background:#222;color:#fff;cursor:pointer;border-radius:5px;}
+#lifeGridFull{display:none;position:absolute;top:50px;right:10px;width:300px;height:300px;overflow:auto;padding:5px;background:#111827;border-radius:10px;z-index:999;}
+</style>
+</head>
+<body>
+
+<header>
+<div>⏳ TIMEGRID</div>
+<div>
+  <span id="lifeStats" onclick="toggleLifeGrid()">Calculating...</span>
+</div>
+</header>
+
+<main>
+<!-- DOB Page -->
+<div id="dobPage" class="page">
+<h2>Enter Your Date of Birth</h2>
+<input id="dob" type="date">
+<button onclick="saveDOB()">Save</button>
+</div>
+
+<!-- Home Page -->
+<div id="homePage" class="page">
+<button class="backBtn" onclick="goHome()">Back</button>
+<h2>Home — Missions</h2>
+<h3>Create Mission</h3>
+<input id="taskName" placeholder="Mission Name">
+<input id="startDate" type="date">
+<input id="endDate" type="date">
+<button onclick="createTask()">Start & Save</button>
+<button onclick="shareTasks()">Share</button>
+<hr>
+<div id="tasks"></div>
+</div>
+
+<!-- Profile Page -->
+<div id="profilePage" class="page">
+<button class="backBtn" onclick="goHome()">Back</button>
+<h2>Profile</h2>
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+  <img id="profileImg" src="" alt="Profile Image" style="width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid var(--highlight);cursor:pointer;" onclick="uploadImage()">
+  <div>
+    <p id="profileDOB"></p>
+    <p id="profileAge"></p>
+    <p id="profileLifeStats"></p>
+  </div>
+</div>
+<input type="file" id="imgUpload" accept="image/*" style="display:none;" onchange="saveImage(event)">
+<button onclick="followOnX()">Follow on X @iamdrgxofficial</button>
+</div>
+
+<!-- AI Chat Page -->
+<div id="aiPage" class="page">
+<button class="backBtn" onclick="goHome()">Back</button>
+<h2>AI Chat</h2>
+<div id="chatBox"></div>
+<input id="chatInput" placeholder="Ask something..." style="width:70%;">
+<button onclick="sendChat()">Send</button>
+</div>
+
+<!-- To-Do Page -->
+<div id="todoPage" class="page">
+<button class="backBtn" onclick="goHome()">Back</button>
+<h2>To-Do List</h2>
+<div style="margin-bottom:6px;">
+  <input id="todoInput" placeholder="New Task">
+  <input id="todoDue" type="date">
+  <select id="todoPriority">
+    <option value="low">Low 💤</option>
+    <option value="medium">Medium ⚡</option>
+    <option value="high">High 🔥</option>
+  </select>
+  <button onclick="addTodo()">Add</button>
+</div>
+<div style="margin-bottom:6px;">
+  <label>Filter:</label>
+  <select id="todoFilter" onchange="renderTodo()">
+    <option value="all">All</option>
+    <option value="completed">Completed ✅</option>
+    <option value="incomplete">Incomplete ❌</option>
+    <option value="high">High 🔥</option>
+    <option value="medium">Medium ⚡</option>
+    <option value="low">Low 💤</option>
+  </select>
+</div>
+<ul id="todoList"></ul>
+</div>
+
+<!-- Settings Page -->
+<div id="settingsPage" class="page">
+<button class="backBtn" onclick="goHome()">Back</button>
+<h2>Settings</h2>
+<div>
+  <button id="blinkToggle" class="toggleBtn" onclick="toggleSetting('blinkCurrentDay')">Blink Current Day</button>
+  <button id="dotAnimateToggle" class="toggleBtn" onclick="toggleSetting('dotAnimation')">Dot Animation</button>
+  <button id="notifyToggle" class="toggleBtn" onclick="toggleSetting('notifyWasted')">Wasted Day Notification</button>
+</div>
+</div>
+
+<!-- Life Grid Overlay -->
+<div id="lifeGridFull" class="grid"></div>
+
+</main>
+
+<!-- Bottom Taskbar -->
+<div class="bottomBar">
+<button id="btnHome" onclick="goHome()">🏠</button>
+<button id="btnProfile" onclick="goProfile()">👤</button>
+<button id="btnAI" onclick="goAIChat()">🤖</button>
+<button id="btnToDo" onclick="goToDo()">📝</button>
+<button id="btnSettings" onclick="goSettings()">⚙️</button>
+</div>
+
+<script>
+// ==================== Pages & Navigation ====================
+let currentPage="dobPage";
+const pages={dobPage:true,homePage:false,profilePage:false,aiPage:false,todoPage:false,settingsPage:false};
+function showPage(id){
+  for(let p in pages) document.getElementById(p).style.display="none";
+  document.getElementById(id).style.display="block";
+  currentPage=id;
+  document.querySelectorAll(".bottomBar button").forEach(b=>b.classList.remove("active"));
+  if(id==="homePage") document.getElementById("btnHome").classList.add("active");
+  if(id==="profilePage") document.getElementById("btnProfile").classList.add("active");
+  if(id==="aiPage") document.getElementById("btnAI").classList.add("active");
+  if(id==="todoPage") document.getElementById("btnToDo").classList.add("active");
+  if(id==="settingsPage") document.getElementById("btnSettings").classList.add("active");
+}
+
+// ==================== DOB ====================
+let dob = localStorage.getItem("dob");
+if(dob){ loadAll(); } else showPage("dobPage");
+function saveDOB(){
+  dob=document.getElementById("dob").value;
+  if(!dob) return alert("Select DOB");
+  localStorage.setItem("dob",dob);
+  loadAll();
+}
+function loadAll(){
+    renderLifeGridFull();
+    renderTasks();
+    renderTodo();
+    loadSettings();
+    loadProfile();
+    goHome();
+}
+
+// ==================== Life Grid Toggle ====================
+function toggleLifeGrid(){
+  const grid=document.getElementById("lifeGridFull");
+  grid.style.display = grid.style.display==="block"?"none":"block";
+}
+
+// ==================== Tasks ====================
+let tasks = JSON.parse(localStorage.getItem("timegrid"))||[];
+function saveTasks(){ localStorage.setItem("timegrid",JSON.stringify(tasks)); }
+function createTask(){
+  const name=document.getElementById("taskName").value.trim();
+  const start=document.getElementById("startDate").value;
+  const end=document.getElementById("endDate").value;
+  if(!name||!start||!end) return alert("All required");
+  if(new Date(end)<=new Date(start)) return alert("End must be after start");
+  tasks.push({id:Date.now(),name,start:new Date(start).getTime(),end:new Date(end).getTime(),waste:[]});
+  saveTasks(); renderTasks();
+}
+function markWaste(id){
+  const today=new Date().toDateString();
+  const t=tasks.find(t=>t.id===id);
+  const now=Date.now();
+  if(now<t.start||now>t.end) return alert("Cannot mark today");
+  if(!t.waste.includes(today)){ t.waste.push(today); saveTasks(); renderTasks();}
+}
+function removeTask(id){ tasks=tasks.filter(t=>t.id!==id); saveTasks(); renderTasks();}
+function daysBetween(a,b){ return Math.floor((b-a)/(1000*60*60*24)); }
+function renderTasks(){
+  const container=document.getElementById("tasks"); container.innerHTML="";
+  const now=Date.now();
+  tasks.forEach(task=>{
+    const totalDays=daysBetween(task.start,task.end)+1;
+    const passed=daysBetween(task.start,now);
+    const remaining=Math.max(totalDays-passed,0);
+    const div=document.createElement("div"); div.className="task fadeIn";
+    div.innerHTML=`<h3>${task.name}</h3>
+    <p>Passed: ${Math.max(passed,0)} / ${totalDays} | Remaining: ${remaining}</p>
+    <button onclick="markWaste(${task.id})">Mark Today Waste</button>
+    <button onclick="removeTask(${task.id})">Remove</button>
+    <div class="grid" id="grid-${task.id}"></div>`;
+    container.appendChild(div);
+    const grid=document.getElementById(`grid-${task.id}`);
+    for(let i=0;i<totalDays;i++){
+      const dot=document.createElement("div"); dot.className="dot";
+      const dayDate=new Date(task.start+i*86400000).toDateString();
+      if(task.waste.includes(dayDate)) dot.classList.add("red");
+      else if(i<passed) dot.classList.add("green")
+      else if(i===passed) dot.classList.add("current");
+      dot.title=dayDate;
+      grid.appendChild(dot);
+    }
+  });
+  updateLifeStats();
+}
+
+// ==================== Life Stats ====================
+function updateLifeStats(){
+  const birth=new Date(dob); const now=new Date();
+  const lived=daysBetween(birth,now);
+  const totalLife=365*100;
+  const left=Math.max(totalLife-lived,0);
+  document.getElementById("lifeStats").innerText=`Days Lived: ${lived} | Days Left: ${left}`;
+  if(currentPage==="profilePage"){
+    document.getElementById("profileDOB").innerText=`DOB: ${dob}`;
+    document.getElementById("profileAge").innerText=`Age: ${Math.floor(lived/365)} years`;
+    document.getElementById("profileLifeStats").innerText=`Days Lived: ${lived} | Days Left: ${left}`;
+  }
+}
+function renderLifeGridFull(){
+  const grid=document.getElementById("lifeGridFull"); grid.innerHTML="";
+  const birth=new Date(dob); const now=new Date();
+  const totalDays=365*100; const passed=daysBetween(birth,now);
+  const blink = getSetting('blinkCurrentDay');
+  for(let i=0;i<totalDays;i++){
+    const dot=document.createElement("div"); dot.className="dot";
+    if(i<passed) dot.classList.add("green");
+    else if(i===passed) dot.classList.add("current");
+    dot.title=new Date(birth.getTime()+i*86400000).toDateString();
+    grid.appendChild(dot);
+  }
+}
+
+// ==================== Share Tasks ====================
+function shareTasks(){
+  let text="My Timegrid Tasks:\n";
+  tasks.forEach(t=>{
+    const start=new Date(t.start).toLocaleDateString();
+    const end=new Date(t.end).toLocaleDateString();
+    text+=`- ${t.name}: ${start} → ${end}\n`;
+  });
+  navigator.clipboard.writeText(text).then(()=>alert("Tasks copied!"));
+}
+
+// ==================== AI Chat ====================
+async function sendChat(){
+  const input=document.getElementById("chatInput").value.trim();
+  if(!input) return;
+  const box=document.getElementById("chatBox");
+  const userDiv=document.createElement("div"); userDiv.innerText="You: "+input; box.appendChild(userDiv);
+  document.getElementById("chatInput").value="";
+  const apiKey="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";
+  try{
+    const resp=await fetch("https://api.openai.com/v1/chat/completions",{
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "Authorization":`Bearer ${apiKey}`
+      },
+      body:JSON.stringify({
+        model:"gpt-3.5-turbo",
+        messages:[{role:"user",content:`You are a motivational life coach. The user said: "${input}". The user has DOB ${dob} and has ${tasks.length} missions.`}]
+      })
+    });
+    const data=await resp.json();
+    const aiText=data.choices[0].message.content;
+    const botDiv=document.createElement("div"); botDiv.innerText="AI: "+aiText; box.appendChild(botDiv);
+    box.scrollTop=box.scrollHeight;
+  } catch(err){
+    const botDiv=document.createElement("div"); botDiv.innerText="AI: Error contacting API."; box.appendChild(botDiv);
+    box.scrollTop=box.scrollHeight;
+  }
+}
+
+// ==================== Enhanced To-Do List ====================
+let todos = JSON.parse(localStorage.getItem("todos"))||[];
+function saveTodos(){ localStorage.setItem("todos", JSON.stringify(todos)); }
+function addTodo(){
+  const val = document.getElementById("todoInput").value.trim();
+  if(!val) return;
+  const due = document.getElementById("todoDue").value || null;
+  const priority = document.getElementById("todoPriority").value;
+  todos.push({text: val, due: due, priority: priority, completed: false});
+  saveTodos();
+  document.getElementById("todoInput").value="";
+  document.getElementById("todoDue").value="";
+  renderTodo();
+}
+function toggleComplete(i){ todos[i].completed=!todos[i].completed; saveTodos(); renderTodo(); }
+function editTodo(i){
+  const newText = prompt("Edit Task", todos[i].text);
+  if(newText) todos[i].text=newText;
+  const newDue = prompt("Edit Due Date (YYYY-MM-DD)", todos[i].due||"");
+  todos[i].due = newDue||null;
+  const newPriority = prompt("Edit Priority (low,medium,high)", todos[i].priority);
+  if(["low","medium","high"].includes(newPriority)) todos[i].priority=newPriority;
+  saveTodos(); renderTodo();
+}
+function deleteTodo(i){ if(confirm("Delete this task?")) todos.splice(i,1); saveTodos(); renderTodo(); }
+function renderTodo(){
+  const filter=document.getElementById("todoFilter").value;
+  const ul=document.getElementById("todoList"); ul.innerHTML="";
+  todos.forEach((t,i)=>{
+    if(filter==="completed" && !t.completed) return;
+    if(filter==="incomplete" && t.completed) return;
+    if(["low","medium","high"].includes(filter) && t.priority!==filter) return;
+    const li=document.createElement("li");
+    const dueDate=t.due?new Date(t.due):null;
+    if(dueDate && !t.completed && dueDate<new Date()) li.style.border="1px solid #ff4d4d";
+    li.innerHTML=`<span onclick="toggleComplete(${i})" style="cursor:pointer;">${t.completed?'✅':'⬜'} [${t.priority.toUpperCase()}] ${t.text} ${t.due?'- '+t.due:''}</span>
+    <span>
+      <button onclick="editTodo(${i})" style="margin-right:3px;">✏️</button>
+      <button onclick="deleteTodo(${i})">🗑️</button>
+    </span>`;
+    ul.appendChild(li);
+  });
+}
+
+// ==================== Settings ====================
+let settings = JSON.parse(localStorage.getItem("settings"))||{blinkCurrentDay:false,dotAnimation:true,notifyWasted:false};
+function getSetting(key){ return settings[key]; }
+function toggleSetting(key){
+  settings[key]=!settings[key];
+  localStorage.setItem("settings",JSON.stringify(settings));
+  updateSettingsUI();
+}
+function loadSettings(){ updateSettingsUI(); }
+function updateSettingsUI(){
+  document.getElementById("blinkToggle").classList.toggle("active",settings.blinkCurrentDay);
+  document.getElementById("dotAnimateToggle").classList.toggle("active",settings.dotAnimation);
+  document.getElementById("notifyToggle").classList.toggle("active",settings.notifyWasted);
+}
+
+// ==================== Navigation Helpers ====================
+function goHome(){ showPage("homePage"); }
+function goProfile(){ showPage("profilePage"); updateLifeStats();}
+function goAIChat(){ showPage("aiPage"); }
+function goToDo(){ showPage("todoPage"); }
+function goSettings(){ showPage("settingsPage"); }
+
+// ==================== Profile Image & X ====================
+function uploadImage(){ document.getElementById("imgUpload").click(); }
+function saveImage(event){
+  const file = event.target.files[0];
+  if(file){
+    const reader = new FileReader();
+    reader.onload=function(e){
+      localStorage.setItem("profileImage", e.target.result);
+      document.getElementById("profileImg").src=e.target.result;
+    }
+    reader.readAsDataURL(file);
+  }
+}
+const savedImg=localStorage.getItem("profileImage");
+document.getElementById("profileImg").src=savedImg || "https://img.icons8.com/ios-filled/100/ffffff/user.png";
+function followOnX(){ window.open("https://x.com/iamdrgxofficial","_blank"); }
+
+// ==================== Init ====================
+loadAll();
+</script>
+
+</body>
+</html>
